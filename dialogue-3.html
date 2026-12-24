@@ -47,7 +47,7 @@
   <div class="planks" id="planks" aria-hidden="true"></div>
   <p class="key" id="key"></p>
   <div class="controls">
-    <button id="play">Start the music</button>
+    <button id="play" disabled>Loading the music…</button>
     <button id="next" class="next" disabled>Next round</button>
     <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="1"></label>
   </div>
@@ -182,7 +182,7 @@ async function toggle() {
   if (ctx.state === "running") { await ctx.suspend(); $("play").textContent = "Resume"; } else { await ctx.resume(); $("play").textContent = "Pause"; }
   draw();
 }
-$("play").onclick = toggle; $("next").onclick = next; $("vol").oninput = () => volume();
+$("play").onclick = toggle; $("play").textContent = "Start the music"; $("play").disabled = false; $("next").onclick = next; $("vol").oninput = () => volume();
 addEventListener("keydown", e => {
   if (e.target.matches("input,button") || e.ctrlKey || e.metaKey) return;
   if (e.key === " ") { e.preventDefault(); toggle(); } else if (e.key === "ArrowRight" && run) next();
