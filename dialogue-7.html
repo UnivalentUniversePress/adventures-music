@@ -1,5 +1,13 @@
 <!DOCTYPE html>
 <html lang="en-GB">
+<!--
+  Music for "Brouwer, Martin-Löf, Voevodsky: Adventures in the Univalent Universe"
+  Copyright © 2026 Andor Pénzes. Created by Andor Pénzes with Claude, an AI from Anthropic.
+  Please share it, free of charge, unchanged and with this credit: CC BY-NC-ND 4.0, https://creativecommons.org/licenses/by-nc-nd/4.0/
+  The recordings of the instruments are from VSCO 2 Community Edition, https://versilian-studios.com/vsco-community/,
+  by Sam Gossner (Versilian Studios) and Simon Dalzell (Ivy Audio). They are in the public domain (CC0 1.0).
+  From https://univalentuniversepress.github.io/adventures-music/
+-->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -34,6 +42,8 @@
   @media (max-width:32rem) { .plank { height:3rem; font-size:.85rem; } }
   @media (prefers-reduced-motion:reduce) { .plank { transition:none; } }
   .home { font-size:.95rem; margin:0 0 1.6rem; } .home a { color:var(--dim); } .home a:hover { color:var(--cream); }
+  .whole { margin-top:1.1rem; cursor:pointer; } .whole input { accent-color:var(--pine); width:1.1rem; height:1.1rem; flex:none; }
+  .credit { color:var(--dim); font-size:.85rem; margin:1.6rem 0 0; padding-top:.9rem; border-top:1px solid var(--line); } .credit a { color:inherit; }
 </style>
 </head>
 <body>
@@ -51,7 +61,9 @@
     <button id="next" class="next" disabled>Next round</button>
     <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="1"></label>
   </div>
+  <label class="whole"><input id="whole" type="checkbox"> <span>Play straight through, without waiting<span id="minutes"></span></span></label>
   <p class="status" id="status" role="status"></p>
+  <p class="credit">© 2026 Andor Pénzes, created with Claude, an AI from Anthropic. Please share it, unchanged and with credit: <a rel="license" href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a>. Instruments: <a href="https://versilian-studios.com/vsco-community/">VSCO 2 Community Edition</a>, in the public domain.</p>
 </main>
 <script>
 "use strict";
@@ -97,7 +109,17 @@ function orchestra(ctx, out) {
 // ── The reader: which phrase comes next ──
 // Each section is a development (dev), a hold repeated while you read, and an arrival (out) that resolves it.
 // At the end of a phrase the player looks whether you have asked to move on.
-function after({ sec, part, i }, goal) {
+// Straight through: each hold is repeated as often as in the recording, for a listener who does not read along.
+// Out of sight, browsers slow a page's clock down, so there the notes are handed over well in advance.
+const ahead = () => $("whole").checked && document.hidden ? 90 : AHEAD;
+document.addEventListener("visibilitychange", () => tick());
+function after(q, goal) {
+  const { sec, part, i, k = 1 } = q, s = SCORE.sections[sec];       // k: the phrases of the hold played so far
+  if ($("whole").checked && goal <= sec && (part === "hold" ? k >= s.loops : part === "dev" && i + 1 === s.dev.length && !s.loops))
+    return s.out.length ? { sec, part: "out", i: 0 } : sec < END ? { sec: sec + 1, part: "dev", i: 0 } : null;
+  const n = waiting(q, goal); if (n?.part === "hold") n.k = part === "hold" ? k + 1 : 1; return n;
+}
+function waiting({ sec, part, i }, goal) {
   const s = SCORE.sections[sec], has = p => s[p].length > 0;
   if (part !== "out" && goal > sec && has("out")) return { sec, part: "out", i: 0 };
   if (i + 1 < s[part].length) return { sec, part, i: i + 1 };
@@ -105,6 +127,7 @@ function after({ sec, part, i }, goal) {
   if (part === "dev" && has("hold")) return { sec, part: "hold", i: 0 };
   return sec < END ? { sec: sec + 1, part: "dev", i: 0 } : null;
 }
+$("minutes").textContent = ` (${Math.round(SCORE.sections.reduce((t, s) => [...s.dev, ...Array.from({ length: s.loops }, (_, i) => s.hold[i % s.hold.length]), ...s.out].reduce((u, p) => u + p.d, t), 0) / 60)} minutes)`;
 const phraseOf = q => SCORE.sections[q.sec][q.part][q.i];
 
 let ctx, run = null, timer, exit = null;
@@ -127,14 +150,14 @@ const volume = (glide = .1) => run && run.gain.gain.setTargetAtTime(LEVEL * $("v
 
 function tick() {
   if (!run) return;
-  while (run.next && run.t < now() + AHEAD) {
+  while (run.next && run.t < now() + ahead()) {
     const q = run.next, p = phraseOf(q);
     p.e.forEach(e => run.play.note(e, run.origin + run.t));
     run.views.push({ t0: run.t, d: p.d, q, show: p.show }); run.log.push([run.t, q.sec, q.part, q.i]);
     run.t += p.d; run.next = null; run.after = q;
   }
   // the choice is made as late as possible, so that "Next" is heard at the end of this very phrase
-  if (!run.next && run.after && run.t < now() + AHEAD) { run.next = after(run.after, run.goal); if (!run.next) run.after = null; else return tick(); }
+  if (!run.next && run.after && run.t < now() + ahead()) { run.next = after(run.after, run.goal); if (!run.next) run.after = null; else return tick(); }
   if (!run.after && now() > run.t + 5) { run.gain.disconnect(); run = null; clearInterval(timer); $("play").textContent = "Play again"; $("next").disabled = true; $("next").textContent = META.first; $("status").textContent = META.final; }
 }
 function next() {
